@@ -18,6 +18,7 @@ class MechanicProfile(BaseModel):
     service_radius_km = models.PositiveIntegerField(default=10)
     is_available = models.BooleanField(default=True)
     is_verified = models.BooleanField(default=False)
+    id_document = models.FileField(upload_to="mechanics/id_documents/", null=True, blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["latitude", "longitude"])]

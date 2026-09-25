@@ -6,8 +6,18 @@ from users.models import CustomUser, phone_number_validator
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
-        fields = ["id", "username", "email", "first_name", "last_name", "role", "phone_number"]
-        read_only_fields = ["id", "role"]
+        fields = [
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+            "phone_number",
+            "rating_avg",
+            "rating_count",
+        ]
+        read_only_fields = ["id", "role", "rating_avg", "rating_count"]
 
 
 class RegisterSerializer(serializers.ModelSerializer):

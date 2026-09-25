@@ -1,11 +1,11 @@
 from math import cos, radians
 
-from django.db.models import F, FloatField, Value
+from django.db.models import Avg, Count, F, FloatField, Value
 from django.db.models.functions import ACos, Cast, Cos, Greatest, Least, Radians, Sin
 from django.utils import timezone
 
 from mechanics.models import MechanicProfile
-from service_requests.models import Job, JobStatus, RequestStatus
+from service_requests.models import Job, JobStatus, Rating, RequestStatus
 
 EARTH_RADIUS_KM = 6371
 
@@ -76,3 +76,14 @@ def complete_job(job):
     request.status = RequestStatus.COMPLETED
     request.save(update_fields=["status", "updated_at"])
     return job
+
+
+def record_rating(job, rater, ratee, score, comment=""):
+    rating = Rating.objects.create(job=job, rater=rater, ratee=ratee, score=score, comment=comment)
+
+    aggregate = ratee.ratings_received.aggregate(avg=Avg("score"), count=Count("id"))
+    ratee.rating_avg = aggregate["avg"]
+    ratee.rating_count = aggregate["count"]
+    ratee.save(update_fields=["rating_avg", "rating_count"])
+
+    return rating

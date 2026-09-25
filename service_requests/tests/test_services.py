@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from mechanics.models import MechanicProfile
 from service_requests.models import Job, JobStatus, Request, RequestStatus
-from service_requests.services import accept_job, complete_job, find_nearest_mechanics
+from service_requests.services import accept_job, complete_job, find_nearest_mechanics, record_rating
 from users.models import CustomUser, Role
 
 ACCRA_LAT, ACCRA_LON = 5.6037, -0.1870
@@ -81,3 +81,34 @@ class JobTransitionTests(TestCase):
 
         self.assertEqual(self.job_a.status, JobStatus.COMPLETED)
         self.assertEqual(self.request.status, RequestStatus.COMPLETED)
+
+
+class RecordRatingTests(TestCase):
+    def setUp(self):
+        self.owner = CustomUser.objects.create_user(username="owner", password="x", role=Role.OWNER)
+        self.mechanic = make_mechanic("mech", ACCRA_LAT, ACCRA_LON).user
+        self.request = Request.objects.create(
+            owner=self.owner, description="Dead battery", latitude=ACCRA_LAT, longitude=ACCRA_LON
+        )
+        self.job = Job.objects.create(request=self.request, mechanic=self.mechanic, status=JobStatus.COMPLETED)
+
+    def test_first_rating_sets_average(self):
+        record_rating(job=self.job, rater=self.owner, ratee=self.mechanic, score=4)
+        self.mechanic.refresh_from_db()
+
+        self.assertEqual(self.mechanic.rating_count, 1)
+        self.assertEqual(self.mechanic.rating_avg, 4)
+
+    def test_second_rating_recomputes_average(self):
+        other_request = Request.objects.create(
+            owner=self.owner, description="Flat tyre", latitude=ACCRA_LAT, longitude=ACCRA_LON
+        )
+        other_job = Job.objects.create(
+            request=other_request, mechanic=self.mechanic, status=JobStatus.COMPLETED
+        )
+        record_rating(job=self.job, rater=self.owner, ratee=self.mechanic, score=4)
+        record_rating(job=other_job, rater=self.owner, ratee=self.mechanic, score=2)
+        self.mechanic.refresh_from_db()
+
+        self.assertEqual(self.mechanic.rating_count, 2)
+        self.assertEqual(self.mechanic.rating_avg, 3)

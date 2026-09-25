@@ -18,5 +18,6 @@ class MechanicProfileSerializer(serializers.ModelSerializer):
             "service_radius_km",
             "is_available",
             "is_verified",
+            "id_document",
         ]
         read_only_fields = ["id", "is_verified"]

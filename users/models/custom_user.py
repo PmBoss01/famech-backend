@@ -21,3 +21,5 @@ class CustomUser(AbstractUser):
     phone_number = models.CharField(
         max_length=20, blank=True, validators=[phone_number_validator]
     )
+    rating_avg = models.DecimalField(max_digits=3, decimal_places=2, null=True, blank=True)
+    rating_count = models.PositiveIntegerField(default=0)
