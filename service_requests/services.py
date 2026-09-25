@@ -1,11 +1,13 @@
 from math import cos, radians
+from uuid import uuid4
 
+from django.conf import settings
 from django.db.models import Avg, Count, F, FloatField, Value
 from django.db.models.functions import ACos, Cast, Cos, Greatest, Least, Radians, Sin
 from django.utils import timezone
 
 from mechanics.models import MechanicProfile
-from service_requests.models import Job, JobStatus, Rating, RequestStatus
+from service_requests.models import Job, JobStatus, Payment, PaymentStatus, Rating, RequestStatus
 
 EARTH_RADIUS_KM = 6371
 
@@ -87,3 +89,33 @@ def record_rating(job, rater, ratee, score, comment=""):
     ratee.save(update_fields=["rating_avg", "rating_count"])
 
     return rating
+
+
+def job_is_paid(job):
+    return job.payments.filter(status=PaymentStatus.SUCCESS).exists()
+
+
+def initiate_payment(job, mechanic):
+    reference = f"famech-{job.id}-{uuid4().hex[:8]}"
+    return Payment.objects.create(
+        job=job,
+        mechanic=mechanic,
+        reference=reference,
+        amount=settings.LEAD_FEE_AMOUNT,
+        status=PaymentStatus.PENDING,
+    )
+
+
+def mark_payment_success(reference, paystack_data=None):
+    try:
+        payment = Payment.objects.get(reference=reference)
+    except Payment.DoesNotExist:
+        return None
+
+    if payment.status == PaymentStatus.SUCCESS:
+        return payment
+
+    payment.status = PaymentStatus.SUCCESS
+    payment.paystack_data = paystack_data or {}
+    payment.save(update_fields=["status", "paystack_data", "updated_at"])
+    return payment

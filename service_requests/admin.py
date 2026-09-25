@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from service_requests.models import Job, Rating, Request
+from service_requests.models import Job, Payment, Rating, Request
 
 
 @admin.register(Request)
@@ -22,3 +22,10 @@ class RatingAdmin(admin.ModelAdmin):
     list_display = ["id", "job", "rater", "ratee", "score", "created_at"]
     list_filter = ["score"]
     search_fields = ["rater__username", "ratee__username"]
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ["id", "job", "mechanic", "reference", "amount", "status", "created_at"]
+    list_filter = ["status"]
+    search_fields = ["reference", "mechanic__username"]

@@ -1,8 +1,15 @@
 from django.test import TestCase
 
 from mechanics.models import MechanicProfile
-from service_requests.models import Job, JobStatus, Request, RequestStatus
-from service_requests.services import accept_job, complete_job, find_nearest_mechanics, record_rating
+from service_requests.models import Job, JobStatus, Payment, PaymentStatus, Request, RequestStatus
+from service_requests.services import (
+    accept_job,
+    complete_job,
+    find_nearest_mechanics,
+    initiate_payment,
+    mark_payment_success,
+    record_rating,
+)
 from users.models import CustomUser, Role
 
 ACCRA_LAT, ACCRA_LON = 5.6037, -0.1870
@@ -112,3 +119,36 @@ class RecordRatingTests(TestCase):
 
         self.assertEqual(self.mechanic.rating_count, 2)
         self.assertEqual(self.mechanic.rating_avg, 3)
+
+
+class PaymentTests(TestCase):
+    def setUp(self):
+        self.owner = CustomUser.objects.create_user(username="owner", password="x", role=Role.OWNER)
+        self.mechanic = make_mechanic("mech", ACCRA_LAT, ACCRA_LON).user
+        self.request = Request.objects.create(
+            owner=self.owner, description="Dead battery", latitude=ACCRA_LAT, longitude=ACCRA_LON
+        )
+        self.job = Job.objects.create(request=self.request, mechanic=self.mechanic, status=JobStatus.ACCEPTED)
+
+    def test_initiate_payment_creates_pending_payment(self):
+        payment = initiate_payment(self.job, self.mechanic)
+
+        self.assertEqual(payment.status, PaymentStatus.PENDING)
+        self.assertEqual(payment.amount, 10)
+        self.assertTrue(payment.reference.startswith(f"famech-{self.job.id}-"))
+
+    def test_mark_payment_success_is_idempotent(self):
+        payment = initiate_payment(self.job, self.mechanic)
+
+        mark_payment_success(payment.reference, paystack_data={"first": True})
+        mark_payment_success(payment.reference, paystack_data={"second": True})
+
+        self.assertEqual(Payment.objects.filter(reference=payment.reference).count(), 1)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentStatus.SUCCESS)
+        # the second call is a no-op once already successful — first payload wins
+        self.assertEqual(payment.paystack_data, {"first": True})
+
+    def test_mark_payment_success_unknown_reference_is_a_noop(self):
+        result = mark_payment_success("does-not-exist")
+        self.assertIsNone(result)
