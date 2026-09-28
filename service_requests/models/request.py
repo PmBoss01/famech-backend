@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
+from mechanics.models import ServiceCategory
 from service_requests.validators import validate_audio_size, validate_image_size
 from setup.base_model import BaseModel
 
@@ -16,6 +17,9 @@ class RequestStatus(models.TextChoices):
 class Request(BaseModel):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="requests"
+    )
+    service_category = models.CharField(
+        max_length=20, choices=ServiceCategory.choices, default=ServiceCategory.MECHANIC
     )
     description = models.TextField()
     latitude = models.DecimalField(max_digits=9, decimal_places=6)

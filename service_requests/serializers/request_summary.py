@@ -11,6 +11,7 @@ class RequestSummarySerializer(serializers.ModelSerializer):
         model = Request
         fields = [
             "id",
+            "service_category",
             "description",
             "latitude",
             "longitude",

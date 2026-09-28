@@ -8,6 +8,7 @@ class MechanicProfileSerializer(serializers.ModelSerializer):
         model = MechanicProfile
         fields = [
             "id",
+            "service_category",
             "business_name",
             "bio",
             "specialties",

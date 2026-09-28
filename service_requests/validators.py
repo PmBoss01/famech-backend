@@ -1,14 +1,5 @@
-from django.core.exceptions import ValidationError
+# Re-exported from setup.validators (the shared cross-app location) so
+# existing migrations that reference this module's dotted path keep working.
+from setup.validators import MAX_AUDIO_SIZE_BYTES, MAX_IMAGE_SIZE_BYTES, validate_audio_size, validate_image_size
 
-MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
-MAX_AUDIO_SIZE_BYTES = 10 * 1024 * 1024
-
-
-def validate_image_size(f):
-    if f.size > MAX_IMAGE_SIZE_BYTES:
-        raise ValidationError("Photo must be under 5MB.")
-
-
-def validate_audio_size(f):
-    if f.size > MAX_AUDIO_SIZE_BYTES:
-        raise ValidationError("Audio must be under 10MB.")
+__all__ = ["MAX_AUDIO_SIZE_BYTES", "MAX_IMAGE_SIZE_BYTES", "validate_audio_size", "validate_image_size"]

@@ -12,6 +12,7 @@ class RequestSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "owner",
+            "service_category",
             "description",
             "latitude",
             "longitude",

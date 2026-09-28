@@ -11,6 +11,7 @@ urlpatterns = [
     path('api/v1/users/', include('users.urls')),
     path('api/v1/mechanics/', include('mechanics.urls')),
     path('api/v1/requests/', include('service_requests.urls')),
+    path('api/v1/support/', include('support.urls')),
 ]
 
 if settings.DEBUG:

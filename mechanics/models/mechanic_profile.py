@@ -3,10 +3,15 @@ from django.db import models
 
 from setup.base_model import BaseModel
 
+from .choices import ServiceCategory
+
 
 class MechanicProfile(BaseModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mechanic_profile"
+    )
+    service_category = models.CharField(
+        max_length=20, choices=ServiceCategory.choices, default=ServiceCategory.MECHANIC
     )
     business_name = models.CharField(max_length=255, blank=True)
     bio = models.TextField(blank=True)

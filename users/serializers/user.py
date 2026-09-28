@@ -1,9 +1,15 @@
 from rest_framework import serializers
 
-from users.models import CustomUser, phone_number_validator
+from users.models import CustomUser, IdentityVerification, phone_number_validator
 
 
 class UserSerializer(serializers.ModelSerializer):
+    # A plain filter().values_list().first() rather than
+    # getattr(obj, "identity_verification", None) — the OneToOneField reverse
+    # accessor raises RelatedObjectDoesNotExist (not AttributeError) when no
+    # row exists, so a bare getattr with a default silently wouldn't catch it.
+    verification_status = serializers.SerializerMethodField()
+
     class Meta:
         model = CustomUser
         fields = [
@@ -14,10 +20,28 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "role",
             "phone_number",
+            "avatar",
+            "notifications_enabled",
+            "location_enabled",
             "rating_avg",
             "rating_count",
+            "verification_status",
+            "last_login",
+            "date_joined",
         ]
-        read_only_fields = ["id", "role", "rating_avg", "rating_count"]
+        read_only_fields = [
+            "id",
+            "role",
+            "rating_avg",
+            "rating_count",
+            "verification_status",
+            "last_login",
+            "date_joined",
+        ]
+
+    def get_verification_status(self, obj):
+        status = IdentityVerification.objects.filter(user=obj).values_list("status", flat=True).first()
+        return status or "unverified"
 
 
 class RegisterSerializer(serializers.ModelSerializer):

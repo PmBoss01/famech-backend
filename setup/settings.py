@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'users',
     'mechanics',
     'service_requests',
+    'support',
 ]
 
 MIDDLEWARE = [
@@ -151,6 +152,10 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
+    # Off by default in simplejwt — without this, CustomUser.last_login never
+    # updates on JWT login, since simplejwt doesn't call Django's session
+    # login() (the only other thing that sends the user_logged_in signal).
+    'UPDATE_LAST_LOGIN': True,
 }
 
 CORS_ALLOWED_ORIGINS = os.getenv(
@@ -163,3 +168,26 @@ CORS_ALLOWED_ORIGINS = os.getenv(
 PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")
 LEAD_FEE_AMOUNT = Decimal("10.00")
+
+
+# Email (password reset)
+# By default DEBUG uses Django's console backend so nothing gets sent while
+# developing; set USE_EMAIL_IN_DEV=1 to send real emails through SMTP even
+# with DEBUG on (useful for testing the reset flow end-to-end locally).
+USE_EMAIL_IN_DEV = os.getenv("USE_EMAIL_IN_DEV", "0") == "1"
+if DEBUG and not USE_EMAIL_IN_DEV:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True") == "True"
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False") == "True"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "FOMEC <no-reply@fomec.app>")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "")
+
+# Used to build links back to the web app (e.g. inside password-reset emails).
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
