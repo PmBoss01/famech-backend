@@ -27,6 +27,11 @@ class CustomUser(AbstractUser):
         upload_to="avatars/", null=True, blank=True, validators=[validate_image_size]
     )
     notifications_enabled = models.BooleanField(default=True)
-    location_enabled = models.BooleanField(default=True)
+    # Off by default — this is the app's record of whether the browser has
+    # actually granted geolocation permission, flipped to True only once
+    # that's confirmed (see LocationConsentBanner), not a preference a new
+    # account starts with unasked.
+    location_enabled = models.BooleanField(default=False)
+    two_factor_enabled = models.BooleanField(default=False)
     rating_avg = models.DecimalField(max_digits=3, decimal_places=2, null=True, blank=True)
     rating_count = models.PositiveIntegerField(default=0)

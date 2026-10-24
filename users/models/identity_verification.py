@@ -24,8 +24,15 @@ class IdentityVerification(BaseModel):
     ghana_card_back = models.ImageField(
         upload_to="verification/ghana_card/", validators=[validate_image_size]
     )
+    # Required for car owners, optional for providers (enforced in the
+    # serializer, since it depends on the user's role).
     drivers_licence = models.ImageField(
-        upload_to="verification/drivers_licence/", validators=[validate_image_size]
+        upload_to="verification/drivers_licence/", validators=[validate_image_size], blank=True
+    )
+    # Optional extra proof for providers: trade certificate, business
+    # registration, etc.
+    supporting_document = models.ImageField(
+        upload_to="verification/supporting/", validators=[validate_image_size], blank=True
     )
     status = models.CharField(
         max_length=20, choices=VerificationStatus.choices, default=VerificationStatus.PENDING

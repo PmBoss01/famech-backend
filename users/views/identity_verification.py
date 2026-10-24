@@ -8,11 +8,10 @@ from rest_framework.response import Response
 from users.emails import send_owner_verification_submitted_email
 from users.models import IdentityVerification, VerificationStatus
 from users.serializers import IdentityVerificationSerializer
-from setup.permissions import IsOwnerRole
 
 
 class IdentityVerificationView(GenericAPIView):
-    permission_classes = [IsAuthenticated, IsOwnerRole]
+    permission_classes = [IsAuthenticated]
     serializer_class = IdentityVerificationSerializer
 
     def get_object(self):

@@ -43,6 +43,9 @@ INSTALLED_APPS = [
     'mechanics',
     'service_requests',
     'support',
+    'notifications',
+    'promotions',
+    'platformconfig',
 ]
 
 MIDDLEWARE = [
@@ -167,7 +170,51 @@ CORS_ALLOWED_ORIGINS = os.getenv(
 
 PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")
-LEAD_FEE_AMOUNT = Decimal("10.00")
+# A provider's rating is a weighted average: FOMEC's verification star counts as
+# RATING_PRIOR_WEIGHT reviews of RATING_PRIOR_VALUE stars, so real ratings move it
+# up gradually (with weight 5, ~15 five-star reviews to reach 4.0, ~35 for 4.5).
+# One owner's repeat ratings of the same provider only count up to
+# RATING_MAX_PER_OWNER times.
+RATING_PRIOR_WEIGHT = 5
+RATING_PRIOR_VALUE = Decimal("1")
+RATING_MAX_PER_OWNER = 2
+
+# STARTING values only: the live commission rate and owed-commission limit are
+# edited in the admin (Platform settings) and read from the database. These are
+# used once, to create that row.
+# FOMEC's cut of every job, as a percentage of the amount the provider charges.
+# In-app payments are split by Paystack so this is taken automatically; for cash
+# jobs it is added to the provider's "owed" balance (see COMMISSION_OWED_LIMIT).
+COMMISSION_PERCENT = Decimal("10")
+
+# A provider whose unpaid commission reaches this (GHS) can't take new jobs until
+# they settle it.
+COMMISSION_OWED_LIMIT = Decimal("50.00")
+
+# Where Paystack sends people back to after paying (the Next.js app).
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+
+# How long a request stays open to a provider before it lapses. Deliberately
+# long: providers need time to read the request and judge whether they can do
+# the job, and the UI shows elapsed time, not a countdown.
+REQUEST_RESPONSE_WINDOW_MINUTES = 10
+
+# How many providers hold a request at the same time (first to accept wins).
+# Set to match REQUEST_MAX_CANDIDATES to offer it to everyone eligible at once -
+# the fastest option; lower it to ask only the nearest few first, with the next
+# in line stepping in when one declines or lapses.
+REQUEST_OFFER_BATCH_SIZE = 10
+
+# The most providers (nearest first, inside their own service radius) a single
+# request is ever offered to.
+REQUEST_MAX_CANDIDATES = 10
+
+# Every request should reach at least this many providers. If fewer than this
+# are inside their own service radius, the nearest available ones beyond it
+# (up to REQUEST_FALLBACK_RADIUS_KM away) are added to make up the number.
+# Set to 0 to only ever use providers whose own radius covers the customer.
+REQUEST_MIN_CANDIDATES = 5
+REQUEST_FALLBACK_RADIUS_KM = 50
 
 
 # Email (password reset)

@@ -23,6 +23,7 @@ class UserSerializer(serializers.ModelSerializer):
             "avatar",
             "notifications_enabled",
             "location_enabled",
+            "two_factor_enabled",
             "rating_avg",
             "rating_count",
             "verification_status",

@@ -43,6 +43,11 @@ class Request(BaseModel):
     status = models.CharField(
         max_length=20, choices=RequestStatus.choices, default=RequestStatus.PENDING
     )
+    # Set when the owner changes the details after sending (providers are shown it).
+    edited_at = models.DateTimeField(null=True, blank=True)
+    # Set when the owner cancels: why, and when.
+    cancel_reason = models.CharField(max_length=500, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Request {self.id} ({self.status})"

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.test import TestCase
 
 from mechanics.models import MechanicProfile
@@ -6,8 +7,6 @@ from service_requests.services import (
     accept_job,
     complete_job,
     find_nearest_mechanics,
-    initiate_payment,
-    mark_payment_success,
     record_rating,
 )
 from users.models import CustomUser, Role
@@ -33,7 +32,7 @@ class FindNearestMechanicsTests(TestCase):
         far = make_mechanic("far", ACCRA_LAT + 0.05, ACCRA_LON + 0.05)
         near = make_mechanic("near", ACCRA_LAT + 0.01, ACCRA_LON + 0.01)
 
-        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON))
+        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON, "mechanic"))
 
         self.assertEqual([r.id for r in results], [near.id, far.id])
 
@@ -41,21 +40,21 @@ class FindNearestMechanicsTests(TestCase):
         make_mechanic("unavailable", ACCRA_LAT, ACCRA_LON, available=False)
         make_mechanic("unverified", ACCRA_LAT, ACCRA_LON, verified=False)
 
-        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON))
+        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON, "mechanic"))
 
         self.assertEqual(results, [])
 
     def test_excludes_outside_service_radius(self):
         make_mechanic("too_far", ACCRA_LAT + 1.0, ACCRA_LON + 1.0, radius_km=5)
 
-        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON))
+        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON, "mechanic"))
 
         self.assertEqual(results, [])
 
     def test_coincident_coordinates_do_not_raise(self):
         mechanic = make_mechanic("coincident", ACCRA_LAT, ACCRA_LON)
 
-        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON))
+        results = list(find_nearest_mechanics(ACCRA_LAT, ACCRA_LON, "mechanic"))
 
         self.assertEqual([r.id for r in results], [mechanic.id])
         self.assertAlmostEqual(results[0].distance_km, 0.0, places=3)
@@ -78,7 +77,7 @@ class JobTransitionTests(TestCase):
         self.request.refresh_from_db()
 
         self.assertEqual(self.job_a.status, JobStatus.ACCEPTED)
-        self.assertEqual(self.job_b.status, JobStatus.DECLINED)
+        self.assertEqual(self.job_b.status, JobStatus.TAKEN)
         self.assertEqual(self.request.status, RequestStatus.ACCEPTED)
 
     def test_complete_updates_request(self):
@@ -104,7 +103,8 @@ class RecordRatingTests(TestCase):
         self.mechanic.refresh_from_db()
 
         self.assertEqual(self.mechanic.rating_count, 1)
-        self.assertEqual(self.mechanic.rating_avg, 4)
+        # (5 x 1-star verification weight + 4) / (5 + 1)
+        self.assertEqual(self.mechanic.rating_avg, Decimal("1.50"))
 
     def test_second_rating_recomputes_average(self):
         other_request = Request.objects.create(
@@ -118,37 +118,5 @@ class RecordRatingTests(TestCase):
         self.mechanic.refresh_from_db()
 
         self.assertEqual(self.mechanic.rating_count, 2)
-        self.assertEqual(self.mechanic.rating_avg, 3)
-
-
-class PaymentTests(TestCase):
-    def setUp(self):
-        self.owner = CustomUser.objects.create_user(username="owner", password="x", role=Role.OWNER)
-        self.mechanic = make_mechanic("mech", ACCRA_LAT, ACCRA_LON).user
-        self.request = Request.objects.create(
-            owner=self.owner, description="Dead battery", latitude=ACCRA_LAT, longitude=ACCRA_LON
-        )
-        self.job = Job.objects.create(request=self.request, mechanic=self.mechanic, status=JobStatus.ACCEPTED)
-
-    def test_initiate_payment_creates_pending_payment(self):
-        payment = initiate_payment(self.job, self.mechanic)
-
-        self.assertEqual(payment.status, PaymentStatus.PENDING)
-        self.assertEqual(payment.amount, 10)
-        self.assertTrue(payment.reference.startswith(f"famech-{self.job.id}-"))
-
-    def test_mark_payment_success_is_idempotent(self):
-        payment = initiate_payment(self.job, self.mechanic)
-
-        mark_payment_success(payment.reference, paystack_data={"first": True})
-        mark_payment_success(payment.reference, paystack_data={"second": True})
-
-        self.assertEqual(Payment.objects.filter(reference=payment.reference).count(), 1)
-        payment.refresh_from_db()
-        self.assertEqual(payment.status, PaymentStatus.SUCCESS)
-        # the second call is a no-op once already successful — first payload wins
-        self.assertEqual(payment.paystack_data, {"first": True})
-
-    def test_mark_payment_success_unknown_reference_is_a_noop(self):
-        result = mark_payment_success("does-not-exist")
-        self.assertIsNone(result)
+        # (5 + 4 + 2) / (5 + 2)
+        self.assertEqual(self.mechanic.rating_avg, Decimal("1.57"))
