@@ -168,6 +168,19 @@ CORS_ALLOWED_ORIGINS = os.getenv(
 
 # Paystack (lead-fee payments)
 
+# Live tracking routes (service_requests/routing.py). Both providers run on
+# OpenStreetMap data, so there is no live traffic. Leave the provider's key/URL
+# empty to turn road routing off: the map then draws a straight line instead.
+ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "openrouteservice")  # or "valhalla"
+OPENROUTESERVICE_API_KEY = os.getenv("OPENROUTESERVICE_API_KEY", "")
+VALHALLA_URL = os.getenv("VALHALLA_URL", "")  # e.g. http://localhost:8002
+# Scales the routing service's time to match real driving in Accra's traffic.
+ROUTE_TIME_FACTOR = float(os.getenv("ROUTE_TIME_FACTOR", "1.0"))
+# A trip's route is reused until the provider is this far off it, or this old.
+ROUTE_OFF_ROUTE_METERS = int(os.getenv("ROUTE_OFF_ROUTE_METERS", "150"))
+ROUTE_REFRESH_SECONDS = int(os.getenv("ROUTE_REFRESH_SECONDS", "300"))
+ROUTE_MIN_SECONDS = int(os.getenv("ROUTE_MIN_SECONDS", "20"))
+
 PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")
 # A provider's rating is a weighted average: FOMEC's verification star counts as

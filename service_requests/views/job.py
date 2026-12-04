@@ -11,7 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from service_requests import paystack
+from service_requests import paystack, routing
 from service_requests.models import Job, JobStatus, Payment, PaymentStatus, Rating
 from service_requests.serializers import JobSerializer, RatingSerializer
 from platformconfig.models import commission_owed_limit, commission_percent
@@ -39,7 +39,7 @@ class JobViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         expire_stale_offers()
         user = self.request.user
-        if self.action == "rate":
+        if self.action in ("rate", "route"):
             queryset = Job.objects.filter(Q(mechanic=user) | Q(request__owner=user))
         else:
             # Queued jobs are the provider's future turn - invisible until offered.
@@ -52,7 +52,7 @@ class JobViewSet(viewsets.ReadOnlyModelViewSet):
     def get_permissions(self):
         if self.action in ("accept", "decline", "finish", "location"):
             return [IsAuthenticated(), IsMechanicRole(), IsJobMechanic()]
-        if self.action == "rate":
+        if self.action in ("rate", "route"):
             return [IsAuthenticated()]
         return super().get_permissions()
 
@@ -185,6 +185,31 @@ class JobViewSet(viewsets.ReadOnlyModelViewSet):
         job.provider_location_at = timezone.now()
         job.save(update_fields=["provider_latitude", "provider_longitude", "provider_location_at", "updated_at"])
         return Response(status=204)
+
+    @action(detail=True, methods=["get"])
+    def route(self, request, pk=None):
+        """The road route from the provider's last position to the customer, with
+        the time left in current traffic. Readable by the job's owner and provider."""
+        job = self.get_object()
+        if job.status != JobStatus.ACCEPTED:
+            return Response({"detail": "Only an accepted job has a live route."}, status=400)
+        if job.provider_latitude is None or job.provider_longitude is None:
+            return Response({"detail": "The provider hasn't shared a location yet."}, status=409)
+        if not routing.is_configured():
+            return Response({"detail": "Road routing isn't set up."}, status=503)
+        origin = (float(job.provider_latitude), float(job.provider_longitude))
+        destination = (float(job.request.latitude), float(job.request.longitude))
+        try:
+            route = routing.cached_route(job_id=job.id, origin=origin, destination=destination)
+        except routing.RoutingUnavailable as exc:
+            return Response({"detail": str(exc)}, status=503)
+        return Response(
+            {
+                **route,
+                "origin": {"latitude": origin[0], "longitude": origin[1]},
+                "destination": {"latitude": destination[0], "longitude": destination[1]},
+            }
+        )
 
     @action(detail=False, methods=["get"])
     def earnings(self, request):
